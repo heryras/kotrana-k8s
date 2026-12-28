@@ -83,7 +83,7 @@ jobs:
     # Attend la fin complete du job build.
     needs: build
     # Runner auto-heberge execute sur l'ordinateur local.
-    runs-on: [self-hosted, linux, kotrana]
+    runs-on: self-hosted
 
     steps:
       # Recupere les fichiers Kubernetes du depot.
