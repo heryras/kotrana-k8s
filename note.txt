@@ -1,0 +1,47 @@
+Modification du code
+        │
+        ▼
+Push sur master
+        │
+        ▼
+GitHub Actions - Job Build
+        │
+        ├── Clone du dépôt
+        ├── Construction de l'image Docker
+        ├── Tag latest
+        └── Tag avec le SHA du commit
+        │
+        ▼
+Docker Hub
+hery0011/kotrana-k8s:latest
+hery0011/kotrana-k8s:<SHA>
+        │
+        ▼
+GitHub Actions - Job Deploy
+        │
+        ▼
+Runner GitHub self-hébergé
+        │
+        ├── kubectl apply
+        ├── Sélection de l'image avec le SHA
+        └── Attente du rollout
+        │
+        ▼
+Minikube
+Namespace: kotrana-k8s
+        │
+        ├── Deployment: kotrana-deployment
+        │       │
+        │       ├── Pod 1
+        │       └── Pod 2
+        │
+        ├── Service: login-service:80
+        └── Ingress: kotrana-ingress
+        │
+        ▼
+/etc/hosts
+kotrana.local → Adresse IP de Minikube
+        │
+        ▼
+Navigateur
+http://kotrana.local
