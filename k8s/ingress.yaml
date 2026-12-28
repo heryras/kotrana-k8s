@@ -4,7 +4,7 @@ apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   # Nom de l'Ingress.
-  name: login-ingress
+  name: kotrana-ingress
   # Namespace dans lequel l'Ingress est cree.
   namespace: kotrana-k8s
 spec:
@@ -12,7 +12,7 @@ spec:
   ingressClassName: nginx
   rules:
     # Domaine utilise pour acceder localement au site.
-    - host: login.local
+    - host: kotrana.local
       http:
         paths:
           # Toutes les adresses commençant par / sont traitees par cette regle.
