@@ -1,0 +1,28 @@
+# Utilise l'API Kubernetes chargee des regles d'entree HTTP.
+apiVersion: networking.k8s.io/v1
+# Type de ressource qui expose un Service depuis l'exterieur du cluster.
+kind: Ingress
+metadata:
+  # Nom de l'Ingress.
+  name: login-ingress
+  # Namespace dans lequel l'Ingress est cree.
+  namespace: kotrana-k8s
+spec:
+  # Utilise le controleur NGINX Ingress installe dans Minikube.
+  ingressClassName: nginx
+  rules:
+    # Domaine utilise pour acceder localement au site.
+    - host: login.local
+      http:
+        paths:
+          # Toutes les adresses commençant par / sont traitees par cette regle.
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                # Service Kubernetes auquel l'Ingress transmet les requetes.
+                name: login-service
+                port:
+                  # Port expose par ce Service.
+                  number: 80
+

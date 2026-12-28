@@ -1,0 +1,62 @@
+# Utilise l'API Kubernetes chargee des applications avec plusieurs pods.
+apiVersion: apps/v1
+# Type de ressource qui gere les mises a jour des pods.
+kind: Deployment
+metadata:
+  # Nom du Deployment dans Kubernetes.
+  name: kotrana-deployment
+  # Namespace dans lequel le Deployment est installe.
+  namespace: kotrana-k8s
+  labels:
+    # Etiquette principale associee a ce projet.
+    app: kotrana-k8s
+spec:
+  # Nombre de pods identiques que Kubernetes doit maintenir.
+  replicas: 2
+  # Nombre maximum d'anciennes versions conservees pour les rollbacks.
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      # Selectionne les pods portant cette etiquette.
+      app: kotrana-k8s
+  template:
+    metadata:
+      labels:
+        # Etiquette placee sur chaque pod cree par ce Deployment.
+        app: kotrana-k8s
+    spec:
+      containers:
+        # Conteneur principal qui sert l'application.
+        - name: kotrana-k8s
+          # Image Docker Hub mise a jour automatiquement par GitHub Actions.
+          image: hery0011/kotrana-k8s:latest
+          # Telecharge l'image a chaque redemarrage du pod.
+          imagePullPolicy: Always
+          ports:
+            # Port HTTP expose a l'interieur du conteneur.
+            - name: http
+              containerPort: 80
+          resources:
+            # Ressources minimales reservees au conteneur.
+            requests:
+              cpu: 25m
+              memory: 32Mi
+            # Ressources maximales que le conteneur peut utiliser.
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          # Verifie que le pod peut recevoir du trafic avant de le rendre disponible.
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          # Redemarre le conteneur si l'application ne repond plus.
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+

@@ -1,0 +1,132 @@
+# Nom affiche pour ce workflow dans GitHub Actions.
+name: Build and deploy to Minikube
+
+# Declenchements du workflow.
+on:
+  # Execute le workflow apres un push.
+  push:
+    branches:
+      # Branche surveillee.
+      - master
+  # Permet aussi de lancer le workflow manuellement.
+  workflow_dispatch:
+
+# Droits GitHub minimum requis par le workflow.
+permissions:
+  contents: read
+
+# Nom de l'image Docker utilisee dans Docker Hub.
+env:
+  DOCKER_IMAGE: hery0011/kotrana-k8s
+
+jobs:
+  # Premier job : creer et publier l'image Docker.
+  build:
+    name: Build Docker image
+    # Runner gere par GitHub avec environnement Linux temporaire.
+    runs-on: ubuntu-latest
+
+    # Valeur partagee avec le job de deploiement.
+    outputs:
+      image_sha: ${{ steps.image.outputs.image_sha }}
+
+    steps:
+      # Recupere le code source du commit pousse.
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # Prepare le moteur Docker capable de construire l'image.
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      # Connexion securisee au compte Docker Hub.
+      - name: Login to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          # Identifiant Docker Hub stocke comme secret GitHub.
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          # Jeton Docker Hub stocke comme secret GitHub.
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      # Cree les noms des tags Docker.
+      - name: Define image tags
+        id: image
+        shell: bash
+        run: |
+          # SHA unique du commit actuel.
+          SHA="${GITHUB_SHA}"
+          echo "image_sha=${SHA}" >> "$GITHUB_OUTPUT"
+          # Image accompagnee du SHA pour garantir un deploiement reproductible.
+          echo "SHA_TAG=${DOCKER_IMAGE}:${SHA}" >> "$GITHUB_ENV"
+          # Tag latest pour acceder facilement a la derniere version.
+          echo "LATEST_TAG=${DOCKER_IMAGE}:latest" >> "$GITHUB_ENV"
+
+      # Construit l'image avec le Dockerfile puis la publie.
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          # Repertoire contenant le Dockerfile.
+          context: .
+          # Autorise la publication sur Docker Hub.
+          push: true
+          # Deux tags sont publies pour chaque build.
+          tags: |
+            ${{ env.SHA_TAG }}
+            ${{ env.LATEST_TAG }}
+          # Reutilise le cache GitHub Actions pour accelerer les builds suivants.
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  # Second job : deployer l'image construite sur le Minikube local.
+  deploy:
+    name: Deploy to local Minikube
+    # Attend la fin complete du job build.
+    needs: build
+    # Runner auto-heberge execute sur l'ordinateur local.
+    runs-on: [self-hosted, linux, kotrana]
+
+    steps:
+      # Recupere les fichiers Kubernetes du depot.
+      - name: Checkout manifests
+        uses: actions/checkout@v4
+
+      # Verifie que GitHub Actions peut joindre le cluster.
+      - name: Configure kubectl
+        shell: bash
+        run: |
+          # Affiche le contexte Kubernetes actif.
+          kubectl config current-context
+          # Confirme que les noeuds du cluster sont visibles.
+          kubectl get nodes
+
+      # Applique les manifests et lance la mise a jour des pods.
+      - name: Apply Kubernetes manifests
+        shell: bash
+        env:
+          # Recupere le SHA unique produit par le job build.
+          IMAGE_SHA: ${{ needs.build.outputs.image_sha }}
+        run: |
+          # Cree le namespace s'il n'existe pas encore.
+          kubectl apply -f k8s/namespace.yaml
+          # Cree ou met a jour le Service interne.
+          kubectl apply -f k8s/service.yaml
+          # Cree ou met a jour l'Ingress HTTP.
+          kubectl apply -f k8s/ingress.yaml
+          # Cree ou met a jour le Deployment.
+          kubectl apply -f k8s/deployment.yaml
+          # Remplace l'image latest par l'image correspondant exactement au SHA.
+          kubectl set image deployment/kotrana-deployment \
+            kotrana-k8s="${DOCKER_IMAGE}:${IMAGE_SHA}" \
+            --namespace kotrana-k8s \
+            --record
+
+          # Attend que tous les nouveaux pods soient prets.
+          kubectl rollout status deployment/kotrana-deployment \
+            --namespace kotrana-k8s \
+            --timeout=180s
+
+      # Affiche l'etat final des ressources deployees.
+      - name: Show deployment status
+        shell: bash
+        run: |
+          kubectl get pods,service,ingress -n kotrana-k8s

@@ -1,0 +1,22 @@
+# Utilise l'API principale de Kubernetes pour les services.
+apiVersion: v1
+# Type de ressource charge de distribuer le trafic vers les pods.
+kind: Service
+metadata:
+  # Nom DNS interne du Service.
+  name: login-service
+  # Namespace dans lequel le Service est cree.
+  namespace: kotrana-k8s
+spec:
+  # Rend le Service accessible uniquement dans le cluster Kubernetes.
+  type: ClusterIP
+  selector:
+    # Redirige le trafic vers tous les pods portant cette etiquette.
+    app: kotrana-k8s
+  ports:
+    # Port interne utilise par l'Ingress.
+    - name: http
+      port: 80
+      # Transmet le trafic vers le port HTTP du conteneur.
+      targetPort: http
+

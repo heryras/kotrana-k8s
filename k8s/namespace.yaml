@@ -1,0 +1,8 @@
+# Utilise l'API principale de Kubernetes pour creer une ressource Namespace.
+apiVersion: v1
+# Type de ressource Kubernetes creee.
+kind: Namespace
+metadata:
+  # Nom du namespace qui isole les ressources de ce projet.
+  name: kotrana-k8s
+

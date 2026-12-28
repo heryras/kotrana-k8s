@@ -1,0 +1,9 @@
+# Exclut l'historique Git de l'image Docker.
+.git
+# Exclut les workflows GitHub du contenu image.
+.github
+# Exclut les manifests Kubernetes inutiles dans l'image.
+k8s
+# Exclut la documentation si elle est ajoutee au projet.
+README.md
+
